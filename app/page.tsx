@@ -2,11 +2,26 @@
 
 import { useMemo, useState } from "react";
 
-function clamp(n, min, max) {
+/* ================== Utils ================== */
+function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
 }
 
-function buildCharset({ lower, upper, numbers, symbols, noAmbiguous }) {
+type CharsetOptions = {
+  lower?: boolean;
+  upper?: boolean;
+  numbers?: boolean;
+  symbols?: boolean;
+  noAmbiguous?: boolean;
+};
+
+function buildCharset({
+  lower,
+  upper,
+  numbers,
+  symbols,
+  noAmbiguous,
+}: CharsetOptions): string {
   const LOWER = "abcdefghijklmnopqrstuvwxyz";
   const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const NUM = "0123456789";
@@ -20,27 +35,40 @@ function buildCharset({ lower, upper, numbers, symbols, noAmbiguous }) {
   if (numbers) chars += NUM;
   if (symbols) chars += SYM;
 
-  if (noAmbiguous) chars = [...chars].filter((c) => !AMBIGUOUS.has(c)).join("");
+  if (noAmbiguous) {
+    chars = [...chars].filter((c) => !AMBIGUOUS.has(c)).join("");
+  }
   return chars;
 }
 
-function getCryptoRandomInt(maxExclusive) {
+function getCryptoRandomInt(maxExclusive: number): number {
   const arr = new Uint32Array(1);
   window.crypto.getRandomValues(arr);
   return arr[0] % maxExclusive;
 }
 
-function pickRandomChar(str) {
+function pickRandomChar(str: string): string {
   return str[getCryptoRandomInt(str.length)];
 }
 
-function shuffleArray(arr) {
+function shuffleArray(arr: string[]): string[] {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = getCryptoRandomInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
 }
+
+/* ================== Generator ================== */
+type GenerateOptions = {
+  length: number;
+  lower: boolean;
+  upper: boolean;
+  numbers: boolean;
+  symbols: boolean;
+  noAmbiguous: boolean;
+  requireEachSelected: boolean;
+};
 
 function generatePassword({
   length,
@@ -50,19 +78,19 @@ function generatePassword({
   symbols,
   noAmbiguous,
   requireEachSelected,
-}) {
+}: GenerateOptions): string {
   const charset = buildCharset({ lower, upper, numbers, symbols, noAmbiguous });
   if (!charset) return "";
 
   const L = clamp(length, 4, 128);
 
-  const buckets = [];
+  const buckets: string[] = [];
   if (lower) buckets.push(buildCharset({ lower: true, noAmbiguous }));
   if (upper) buckets.push(buildCharset({ upper: true, noAmbiguous }));
   if (numbers) buckets.push(buildCharset({ numbers: true, noAmbiguous }));
   if (symbols) buckets.push(buildCharset({ symbols: true, noAmbiguous }));
 
-  const passwordChars = [];
+  const passwordChars: string[] = [];
 
   if (requireEachSelected) {
     for (const b of buckets) {
@@ -70,27 +98,36 @@ function generatePassword({
     }
   }
 
-  while (passwordChars.length < L) passwordChars.push(pickRandomChar(charset));
+  while (passwordChars.length < L) {
+    passwordChars.push(pickRandomChar(charset));
+  }
 
   return shuffleArray(passwordChars).join("");
 }
 
-function Toggle({ label, checked, onChange }) {
+/* ================== Toggle ================== */
+type ToggleProps = {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+};
+
+function Toggle({ label, checked, onChange }: ToggleProps) {
   return (
     <button
       type="button"
       onClick={() => onChange(!checked)}
-      className={`group flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition
+      aria-pressed={checked}
+      className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 transition
         ${
           checked
             ? "border-indigo-400/40 bg-indigo-500/10"
             : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
         }`}
-      aria-pressed={checked}
     >
       <div className="flex items-center gap-3">
         <span
-          className={`h-2.5 w-2.5 rounded-full ring-4 ring-white/5 transition ${
+          className={`h-2.5 w-2.5 rounded-full ring-4 ring-white/5 ${
             checked ? "bg-indigo-400" : "bg-white/25"
           }`}
         />
@@ -98,12 +135,12 @@ function Toggle({ label, checked, onChange }) {
       </div>
 
       <div
-        className={`flex h-7 w-12 items-center rounded-full border border-white/10 bg-white/10 p-1 transition ${
+        className={`flex h-7 w-12 items-center rounded-full border border-white/10 bg-white/10 p-1 ${
           checked ? "justify-end" : "justify-start"
         }`}
       >
         <div
-          className={`h-5 w-5 rounded-full shadow transition ${
+          className={`h-5 w-5 rounded-full shadow ${
             checked ? "bg-white" : "bg-white/60"
           }`}
         />
@@ -112,19 +149,21 @@ function Toggle({ label, checked, onChange }) {
   );
 }
 
+/* ================== Page ================== */
 export default function Page() {
-  const [length, setLength] = useState(16);
-  const [lower, setLower] = useState(true);
-  const [upper, setUpper] = useState(true);
-  const [numbers, setNumbers] = useState(true);
-  const [symbols, setSymbols] = useState(true);
-  const [noAmbiguous, setNoAmbiguous] = useState(false);
-  const [requireEachSelected, setRequireEachSelected] = useState(true);
+  const [length, setLength] = useState<number>(16);
+  const [lower, setLower] = useState<boolean>(true);
+  const [upper, setUpper] = useState<boolean>(true);
+  const [numbers, setNumbers] = useState<boolean>(true);
+  const [symbols, setSymbols] = useState<boolean>(true);
+  const [noAmbiguous, setNoAmbiguous] = useState<boolean>(false);
+  const [requireEachSelected, setRequireEachSelected] =
+    useState<boolean>(true);
 
-  const [password, setPassword] = useState("");
-  const [toast, setToast] = useState("");
+  const [password, setPassword] = useState<string>("");
+  const [toast, setToast] = useState<string>("");
 
-  const charsetSize = useMemo(() => {
+  const charsetSize = useMemo<number>(() => {
     return buildCharset({ lower, upper, numbers, symbols, noAmbiguous }).length;
   }, [lower, upper, numbers, symbols, noAmbiguous]);
 
@@ -138,10 +177,10 @@ export default function Page() {
     return { label, bits: Math.round(bits) };
   }, [length, charsetSize]);
 
-  function showToast(msg) {
+  function showToast(msg: string) {
     setToast(msg);
-    window.clearTimeout(window.__t);
-    window.__t = window.setTimeout(() => setToast(""), 1400);
+    window.clearTimeout((window as any).__t);
+    (window as any).__t = window.setTimeout(() => setToast(""), 1400);
   }
 
   function handleGenerate() {
@@ -172,7 +211,7 @@ export default function Page() {
 
   return (
     <main className="min-h-screen bg-[#070b16] text-slate-100">
-      {/* background blobs */}
+      {/* Background blobs */}
       <div className="pointer-events-none fixed inset-0 -z-10">
         <div className="absolute left-[10%] top-[8%] h-[520px] w-[520px] rounded-full bg-indigo-500/25 blur-3xl" />
         <div className="absolute right-[12%] top-[18%] h-[460px] w-[460px] rounded-full bg-pink-500/20 blur-3xl" />
@@ -180,29 +219,24 @@ export default function Page() {
       </div>
 
       <div className="mx-auto grid min-h-screen max-w-4xl place-items-center px-6 py-10">
-        <div className="w-full rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-8">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Auto Password Generator
-            </h1>
-            <p className="text-sm text-slate-200/70">
-              Modern, secure password generator using{" "}
-              <span className="text-slate-100/90">crypto randomness</span>.
-            </p>
-          </div>
+        <div className="w-full rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur-xl sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <h1 className="text-3xl font-extrabold">Auto Password Generator</h1>
+          <p className="mt-1 text-sm text-slate-300">
+            Secure password generator using crypto randomness.
+          </p>
 
-          {/* output */}
+          {/* Output */}
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <input
               value={password}
               readOnly
               placeholder="Click Generate…"
-              className="w-full flex-1 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 font-mono text-[15px] text-slate-100/90 outline-none ring-0 placeholder:text-slate-400/60 focus:border-indigo-400/40 focus:ring-2 focus:ring-indigo-500/20"
+              className="flex-1 rounded-2xl border border-white/10 bg-black/30 px-4 py-3 font-mono text-sm text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
             <button
               onClick={copyToClipboard}
               disabled={!password}
-              className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 font-semibold transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 font-semibold hover:bg-white/15 disabled:opacity-50"
             >
               Copy
             </button>
@@ -211,20 +245,16 @@ export default function Page() {
           <button
             onClick={handleGenerate}
             disabled={disabled}
-            className="mt-3 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-pink-500 px-5 py-3.5 font-extrabold tracking-wide shadow-[0_12px_30px_rgba(99,102,241,0.25)] transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-3 w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-pink-500 py-3.5 font-bold shadow-lg disabled:opacity-50"
           >
             Generate Password
           </button>
 
-          {/* length + badge */}
+          {/* Controls */}
           <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-200/80">
-                Length: <span className="font-bold text-slate-100">{length}</span>
-              </p>
-              <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-slate-100/85">
-                {strength.label} • ~{strength.bits} bits
-              </span>
+            <div className="flex justify-between">
+              <p>Length: <b>{length}</b></p>
+              <span className="text-xs">{strength.label} • {strength.bits} bits</span>
             </div>
 
             <input
@@ -232,12 +262,11 @@ export default function Page() {
               min={4}
               max={128}
               value={length}
-              onChange={(e) => setLength(parseInt(e.target.value, 10))}
+              onChange={(e) => setLength(parseInt(e.target.value))}
               className="mt-4 w-full accent-indigo-400"
             />
 
-            {/* options */}
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <Toggle label="Lowercase (a-z)" checked={lower} onChange={setLower} />
               <Toggle label="Uppercase (A-Z)" checked={upper} onChange={setUpper} />
               <Toggle label="Numbers (0-9)" checked={numbers} onChange={setNumbers} />
@@ -253,31 +282,20 @@ export default function Page() {
                 onChange={setRequireEachSelected}
               />
             </div>
-
-            {disabled && (
-              <p className="mt-4 text-sm text-rose-300">
-                Select at least one character type.
-              </p>
-            )}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-200/60">
-            <p>Tip: 14–20 chars + numbers + symbols = strong.</p>
-            <h3 className="text-sm text-red-500">© 2025 Waseque Arafat All rights reserved.</h3>
-            <p className="font-mono">Length range: 4–128</p>
-          </div>
+          <footer className="mt-6 flex justify-between text-xs text-slate-400">
+            <span>Tip: 14–20 chars recommended</span>
+            <span>© 2025 Waseque Arafat</span>
+          </footer>
         </div>
       </div>
 
-      {/* toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2">
-          <div className="rounded-full border border-white/10 bg-black/40 px-4 py-2 text-sm text-slate-100 shadow-lg backdrop-blur">
-            {toast}
-          </div>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-4 py-2 text-sm backdrop-blur">
+          {toast}
         </div>
       )}
     </main>
   );
 }
-
